@@ -1,0 +1,626 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Legemiddelregning Puslespill</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        }
+
+        h1 {
+            color: #667eea;
+            text-align: center;
+            margin-bottom: 10px;
+            font-size: 2em;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 1.1em;
+        }
+
+        .score {
+            text-align: center;
+            font-size: 1.3em;
+            margin-bottom: 20px;
+            color: #333;
+            font-weight: bold;
+        }
+
+        .game-area {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 30px;
+            margin-bottom: 30px;
+        }
+
+        .questions {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .question-card {
+            background: #f8f9fa;
+            border: 2px solid #e0e0e0;
+            border-radius: 12px;
+            padding: 20px;
+            transition: all 0.3s;
+        }
+
+        .question-card.correct {
+            background: #d4edda;
+            border-color: #28a745;
+        }
+
+        .question-text {
+            font-size: 1em;
+            color: #333;
+            margin-bottom: 15px;
+            line-height: 1.6;
+        }
+
+        .drop-zone {
+            min-height: 60px;
+            border: 3px dashed #667eea;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: white;
+            transition: all 0.3s;
+            padding: 10px;
+        }
+
+        .drop-zone.drag-over {
+            background: #e8eaf6;
+            border-color: #3f51b5;
+            transform: scale(1.02);
+        }
+
+        .drop-zone.filled {
+            border-style: solid;
+            background: #667eea;
+        }
+
+        .answer-options {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            position: sticky;
+            top: 20px;
+        }
+
+        .answer-tile {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 15px 20px;
+            border-radius: 10px;
+            cursor: grab;
+            text-align: center;
+            font-weight: bold;
+            font-size: 1.1em;
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+            transition: all 0.3s;
+            user-select: none;
+        }
+
+        .answer-tile:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 6px 20px rgba(102, 126, 234, 0.6);
+        }
+
+        .answer-tile:active {
+            cursor: grabbing;
+        }
+
+        .answer-tile.dragging {
+            opacity: 0.5;
+            cursor: grabbing;
+        }
+
+        .answer-tile.used {
+            background: #6c757d;
+            opacity: 0.3;
+            pointer-events: none;
+        }
+
+        .drop-zone .answer-tile {
+            cursor: pointer;
+            margin: 0;
+            width: 100%;
+        }
+
+        .drop-zone .answer-tile:hover {
+            opacity: 0.9;
+            transform: scale(1.02);
+        }
+
+        .buttons {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+        }
+
+        button {
+            padding: 15px 40px;
+            font-size: 1.1em;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.3s;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+        }
+
+        .check-btn {
+            background: #28a745;
+            color: white;
+        }
+
+        .check-btn:hover {
+            background: #218838;
+            transform: translateY(-2px);
+        }
+
+        .reset-btn {
+            background: #dc3545;
+            color: white;
+        }
+
+        .reset-btn:hover {
+            background: #c82333;
+            transform: translateY(-2px);
+        }
+
+        .feedback {
+            text-align: center;
+            font-size: 1.2em;
+            font-weight: bold;
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 10px;
+            display: none;
+        }
+
+        .feedback.show {
+            display: block;
+        }
+
+        .feedback.success {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .feedback.error {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        @media (max-width: 768px) {
+            .game-area {
+                grid-template-columns: 1fr;
+            }
+
+            .answer-options {
+                position: static;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🧩 Legemiddelregning Puslespill</h1>
+        <p class="subtitle">Dra svarene til riktig oppgave</p>
+        
+        <div class="score">Riktige svar: <span id="score">0</span> / <span id="total">10</span></div>
+
+        <div class="game-area">
+            <div class="questions" id="questions"></div>
+            <div class="answer-options" id="answers"></div>
+        </div>
+
+        <div class="buttons">
+            <button class="check-btn" onclick="checkAnswers()">Sjekk Svar</button>
+            <button class="reset-btn" onclick="resetGame()">Start på nytt</button>
+        </div>
+
+        <div class="feedback" id="feedback"></div>
+    </div>
+
+    <script>
+        // Alle tilgjengelige oppgaver fra oppgavesamlingen
+        const allQuestions = [
+            {
+                question: "En pasient skal starte en Prednisolonkur med 60 mg Prednisolon fordelt på tre dager. Tablettene er på 20 mg. Hvor mange tabletter skal pasienten ta hver dag?",
+                answer: "1 tablett"
+            },
+            {
+                question: "En pasient skal starte en Prednisolonkur med 120 mg Prednisolon fordelt på tre dager. Det brukes tabletter med styrken 5 mg. Hvor mange tabletter skal pasienten ta hver dag?",
+                answer: "8 tabletter"
+            },
+            {
+                question: "Et barn på 2 år skal ha 150 mg acetylsalisylsyre. 1 tablett Novid inneholder 0,3 g acetylsalisylsyre. Hvor mange tabletter skal barnet ha?",
+                answer: "0,5 tabletter"
+            },
+            {
+                question: "Et barn på 2 år skal ha 100 mg acetylsalisylsyre. 1 tablett Novid inneholder 0,1 g acetylsalisylsyre. Hvor mange tabletter skal barnet ha?",
+                answer: "1 tablett"
+            },
+            {
+                question: "En pasient skal ha 2000 mg Vancocin fordelt på 4 doser. Kapsler er 125 mg. Hvor mange kapsler per dose?",
+                answer: "4 kapsler"
+            },
+            {
+                question: "En pasient skal ha 1500 mg Vancocin fordelt på 3 doser. Kapsler er 125 mg. Hvor mange kapsler per dose?",
+                answer: "4 kapsler"
+            },
+            {
+                question: "Imodium mikstur har styrken 0,2 mg/ml. Maksimal døgndose er 5 mg. Hvor mange ml tilsvarer dette?",
+                answer: "25 ml"
+            },
+            {
+                question: "Imodium tabletter har styrken 2 mg. Maksimal døgndose er 16 mg. Hvor mange tabletter tilsvarer dette?",
+                answer: "8 tabletter"
+            },
+            {
+                question: "Lanoxin injeksjonsvæske inneholder 0,05 mg/ml digoxin. Et barn skal ha 80 mikrogram. Hvor mange ml?",
+                answer: "1,6 ml"
+            },
+            {
+                question: "Lanoxinoppløsning til barn inneholder 0,1 mg/ml digoxin. Et barn skal ha 70 mikrogram. Hvor mange ml?",
+                answer: "0,7 ml"
+            },
+            {
+                question: "Det forordnes 75 mg Petidin som i.m. injeksjon. En ampulle inneholder 50 mg/ml. Hvor mange ml trekkes opp?",
+                answer: "1,5 ml"
+            },
+            {
+                question: "Det forordnes 100 mg Petidin som suppositorium. En stikkpille inneholder 100 mg. Hvor mange stikkpiller?",
+                answer: "1 stikkpille"
+            },
+            {
+                question: "Vibranord mikstur 10 mg/ml til barn (30 kg). Første døgn: 4 mg/kg fordelt på 2 doser. Hvor mange ml per dose første døgn?",
+                answer: "6 ml"
+            },
+            {
+                question: "Vibranord mikstur 10 mg/ml til barn (30 kg). Etter første døgn: 2 mg/kg i én dose. Hvor mange ml per dose?",
+                answer: "6 ml"
+            },
+            {
+                question: "Morfin injeksjonsvæske er 10 mg/ml. Pasienten skal ha 7,5 mg. Hvor mange ml trekkes opp?",
+                answer: "0,75 ml"
+            },
+            {
+                question: "Morfin injeksjonsvæske er 10 mg/ml. Pasienten skal ha 12 mg. Hvor mange ml trekkes opp?",
+                answer: "1,2 ml"
+            },
+            {
+                question: "Det er forordnet 90 IE Insulin Insulatard med styrke 100 IE/ml som skal settes s.c. Hvor mange ml?",
+                answer: "0,9 ml"
+            },
+            {
+                question: "Det er forordnet 22 IE Insulin Insulatard med styrke 100 IE/ml som skal settes s.c. Hvor mange ml?",
+                answer: "0,22 ml"
+            },
+            {
+                question: "En pasient skal ha Temgesic 0,45 mg som injeksjon. Temgesic finnes i styrken 0,30 mg/ml. Hvor mange ml?",
+                answer: "1,5 ml"
+            },
+            {
+                question: "En pasient skal ha Temgesic 0,50 mg som injeksjon. Temgesic finnes i styrken 0,30 mg/ml. Hvor mange ml?",
+                answer: "1,67 ml"
+            },
+            {
+                question: "En pasient skal ha Albyl-E 500 mg. På glasset står Albyl-E 250 mg. Hvor mange tabletter?",
+                answer: "2 tabletter"
+            },
+            {
+                question: "En pasient skal ha Albyl-E 1000 mg. På glasset står Albyl-E 500 mg. Hvor mange tabletter?",
+                answer: "2 tabletter"
+            },
+            {
+                question: "Et barn (17 kg) skal få Orfiril mikstur 60 mg/ml. Dosen er 30 mg/kg/dag. Hvor mange ml daglig?",
+                answer: "8,5 ml"
+            },
+            {
+                question: "Et barn (30 kg) skal få Orfiril mikstur 60 mg/ml. Dosen er 20 mg/kg/dag. Hvor mange ml daglig?",
+                answer: "10 ml"
+            },
+            {
+                question: "Marevan tabletter 2,5 mg. Dag 1: 15 mg. Hvor mange tabletter dag 1?",
+                answer: "6 tabletter"
+            },
+            {
+                question: "Marevan tabletter 2,5 mg. Dag 1: 15 mg, dag 2-3: 7,5 mg hver dag. Hvor mange tabletter totalt i 3 dager?",
+                answer: "12 tabletter"
+            },
+            {
+                question: "Cetirizin tabletter 10 mg. Dosering: 1 tbl × 3 daglig. Hvor mange mg er døgndosen?",
+                answer: "30 mg"
+            },
+            {
+                question: "Cetirizin tabletter 10 mg. Dosering: 2 tbl × 2 daglig. Hvor mange mg er døgndosen?",
+                answer: "40 mg"
+            },
+            {
+                question: "Digitoxin finnes i 50 mikrogram og 0,1 mg. Hvor mange 50 mikrogram tabletter tilsvarer én 0,1 mg tablett?",
+                answer: "2 tabletter"
+            },
+            {
+                question: "Digoxin finnes i 62,5 mikrogram og 0,25 mg. Hvor mange 62,5 mikrogram tabletter tilsvarer én 0,25 mg tablett?",
+                answer: "4 tabletter"
+            },
+            {
+                question: "Atrovent inhalasjonsaerosol 20 mikrogram/dose. Dosering: 2 inhalasjoner × 4 daglig. Hvor mye virkestoff i døgndosen?",
+                answer: "160 mikrogram"
+            },
+            {
+                question: "Atrovent inhalasjonsaerosol 20 mikrogram/dose. Dosering: 1 inhalasjon × 3 daglig. Hvor mye virkestoff i døgndosen?",
+                answer: "60 mikrogram"
+            },
+            {
+                question: "Fenemal tabletter 50 mg med delestrek. Pasient (97 kg) skal ha 1,5 mg/kg/døgn. Hvor mange tabletter per døgn?",
+                answer: "3 tabletter"
+            },
+            {
+                question: "Morfin 20 mg × 4 som i.m. injeksjon. Injeksjonsvæske 10 mg/ml. Hvor mange ml per gang?",
+                answer: "2 ml"
+            },
+            {
+                question: "Morfin 30 mg × 4 som i.m. injeksjon. Injeksjonsvæske 20 mg/ml. Hvor mange ml totalt per døgn?",
+                answer: "6 ml"
+            },
+            {
+                question: "Hvordan mye virkestoff inneholder 100 g salve med styrken 20%?",
+                answer: "20 g"
+            },
+            {
+                question: "Exelon-mikstur 120 ml inneholder totalt 240 mg rivastigmin. Pasient skal ha 8 mg daglig. Hvor mange ml daglig?",
+                answer: "4 ml"
+            },
+            {
+                question: "Heparin 70 IE/kg s.c. til pasient (50 kg). Heparin styrke 5000 IE/ml. Hvor mange ml trekkes opp?",
+                answer: "0,7 ml"
+            },
+            {
+                question: "Heparin 40 IE/kg s.c. til pasient (22 kg). Heparin styrke 100 IE/ml. Hvor mange ml trekkes opp?",
+                answer: "8,8 ml"
+            }
+        ];
+
+        // Distraktorer - feil svaralternativer
+        const allDistractors = [
+            "3 tabletter", "5 tabletter", "1,5 tabletter", "0,25 tabletter", "7 tabletter",
+            "15 ml", "50 ml", "2,5 ml", "0,8 ml", "1,2 ml", "5 ml", "10 ml", "3 ml", "12 ml", "20 ml",
+            "2 kapsler", "6 kapsler", "5 kapsler", "3 kapsler",
+            "0,5 ml", "1,8 ml", "2,2 ml", "0,6 ml", "1,4 ml",
+            "2 stikkpiller", "0,5 stikkpiller",
+            "100 mg", "50 mg", "75 mg", "20 mg", "45 mg", "60 mg",
+            "80 mikrogram", "120 mikrogram", "200 mikrogram", "40 mikrogram",
+            "10 g", "15 g", "25 g", "5 g",
+            "1 ml", "7 ml", "9 ml", "11 ml", "2 ml"
+        ];
+
+        let puzzleData = [];
+        let distractors = [];
+
+        let userAnswers = {};
+
+        function selectRandomQuestions() {
+            // Velg 10 tilfeldige oppgaver
+            const shuffled = [...allQuestions].sort(() => Math.random() - 0.5);
+            puzzleData = shuffled.slice(0, 10).map((q, index) => ({
+                id: index + 1,
+                question: q.question,
+                answer: q.answer,
+                correctAnswer: q.answer
+            }));
+
+            // Velg 10 tilfeldige distraktorer
+            const usedAnswers = puzzleData.map(q => q.answer);
+            const availableDistractors = allDistractors.filter(d => !usedAnswers.includes(d));
+            const shuffledDistractors = availableDistractors.sort(() => Math.random() - 0.5);
+            distractors = shuffledDistractors.slice(0, 10);
+        }
+
+        function initGame() {
+            // Velg nye tilfeldige oppgaver
+            selectRandomQuestions();
+            
+            const questionsDiv = document.getElementById('questions');
+            const answersDiv = document.getElementById('answers');
+            
+            questionsDiv.innerHTML = '';
+            answersDiv.innerHTML = '';
+            userAnswers = {};
+
+            puzzleData.forEach(item => {
+                const questionCard = document.createElement('div');
+                questionCard.className = 'question-card';
+                questionCard.innerHTML = `
+                    <div class="question-text">${item.question}</div>
+                    <div class="drop-zone" data-question-id="${item.id}">
+                        Dra svaret hit
+                    </div>
+                `;
+                questionsDiv.appendChild(questionCard);
+            });
+
+            // Kombiner riktige svar og distraktorer
+            const allAnswers = [
+                ...puzzleData.map(item => ({ id: item.id, text: item.answer })),
+                ...distractors.map((text, index) => ({ id: `d${index}`, text: text }))
+            ];
+
+            // Bland svarene
+            const shuffledAnswers = allAnswers.sort(() => Math.random() - 0.5);
+            
+            shuffledAnswers.forEach(item => {
+                const answerTile = document.createElement('div');
+                answerTile.className = 'answer-tile';
+                answerTile.draggable = true;
+                answerTile.dataset.answerId = item.id;
+                answerTile.textContent = item.text;
+                answersDiv.appendChild(answerTile);
+            });
+
+            setupDragAndDrop();
+            document.getElementById('total').textContent = puzzleData.length;
+            document.getElementById('score').textContent = '0';
+        }
+
+        function setupDragAndDrop() {
+            const tiles = document.querySelectorAll('.answer-tile');
+            const dropZones = document.querySelectorAll('.drop-zone');
+
+            tiles.forEach(tile => {
+                tile.addEventListener('dragstart', handleDragStart);
+                tile.addEventListener('dragend', handleDragEnd);
+                tile.addEventListener('click', handleTileClick);
+            });
+
+            dropZones.forEach(zone => {
+                zone.addEventListener('dragover', handleDragOver);
+                zone.addEventListener('drop', handleDrop);
+                zone.addEventListener('dragleave', handleDragLeave);
+            });
+        }
+
+        let draggedElement = null;
+
+        function handleTileClick(e) {
+            // Hvis en brikke i en drop-zone klikkes, flytt den tilbake
+            if (this.parentElement.classList.contains('drop-zone')) {
+                const dropZone = this.parentElement;
+                const questionId = dropZone.dataset.questionId;
+                const answerId = this.dataset.answerId;
+                
+                // Fjern fra userAnswers
+                delete userAnswers[questionId];
+                
+                // Fjern fra drop-zone
+                dropZone.innerHTML = 'Dra svaret hit';
+                dropZone.classList.remove('filled');
+                
+                // Finn og aktiver originalflisen i svarområdet
+                const originalTile = document.querySelector(`#answers .answer-tile[data-answer-id="${answerId}"]`);
+                if (originalTile) {
+                    originalTile.classList.remove('used');
+                }
+            }
+        }
+
+        function handleDragStart(e) {
+            if (this.classList.contains('used')) return;
+            if (this.parentElement.classList.contains('drop-zone')) return;
+            
+            draggedElement = this;
+            this.classList.add('dragging');
+            e.dataTransfer.effectAllowed = 'move';
+        }
+
+        function handleDragEnd(e) {
+            this.classList.remove('dragging');
+        }
+
+        function handleDragOver(e) {
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'move';
+            this.classList.add('drag-over');
+        }
+
+        function handleDragLeave(e) {
+            this.classList.remove('drag-over');
+        }
+
+        function handleDrop(e) {
+            e.preventDefault();
+            this.classList.remove('drag-over');
+            
+            if (!draggedElement) return;
+
+            const questionId = this.dataset.questionId;
+            const answerId = draggedElement.dataset.answerId;
+
+            // Hvis det allerede er et svar, fjern det først
+            if (userAnswers[questionId]) {
+                const oldAnswerId = userAnswers[questionId];
+                const oldTile = document.querySelector(`#answers .answer-tile[data-answer-id="${oldAnswerId}"]`);
+                if (oldTile) {
+                    oldTile.classList.remove('used');
+                }
+            }
+
+            // Legg til nytt svar
+            const clone = draggedElement.cloneNode(true);
+            clone.draggable = false;
+            this.innerHTML = '';
+            this.appendChild(clone);
+            this.classList.add('filled');
+            
+            // Marker original som brukt
+            draggedElement.classList.add('used');
+            
+            userAnswers[questionId] = answerId;
+        }
+
+        function checkAnswers() {
+            let correct = 0;
+            
+            puzzleData.forEach(item => {
+                const questionCard = document.querySelector(`[data-question-id="${item.id}"]`).parentElement;
+                questionCard.classList.remove('correct');
+                
+                if (userAnswers[item.id] == item.id) {
+                    correct++;
+                    questionCard.classList.add('correct');
+                }
+            });
+
+            document.getElementById('score').textContent = correct;
+            
+            const feedback = document.getElementById('feedback');
+            feedback.classList.remove('success', 'error');
+            feedback.classList.add('show');
+            
+            if (correct === puzzleData.length) {
+                feedback.textContent = '🎉 Gratulerer! Alle svarene er riktige!';
+                feedback.classList.add('success');
+            } else {
+                feedback.textContent = `Du har ${correct} av ${puzzleData.length} riktige. Prøv igjen!`;
+                feedback.classList.add('error');
+            }
+        }
+
+        function resetGame() {
+            document.getElementById('feedback').classList.remove('show');
+            initGame();
+        }
+
+        initGame();
+    </script>
+</body>
+</html>
